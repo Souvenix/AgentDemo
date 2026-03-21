@@ -26,7 +26,7 @@ class CLI:
         for key, value in params.items():
             self.console.print(f"    {key}: {value}")
         if result:
-            self.console.print(f"  执行结果→ {result}")
+            self.console.print(f"  执行结果→ {result[:50]}...")
     def print_response(self, text: str):
         """打印模型回复"""
         self.console.print(f"\n[bold green]回复:[/bold green] {text}")

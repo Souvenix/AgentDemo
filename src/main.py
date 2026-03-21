@@ -1,7 +1,6 @@
 """Agent 入口"""
 import os
 import sys
-from pathlib import Path
 
 import dotenv
 
@@ -14,33 +13,60 @@ def load_env():
     dotenv.load_dotenv()
 
 
-def get_api_key() -> str:
+def get_provider() -> str:
+    """获取模型提供者"""
+    return os.getenv("MODEL_PROVIDER", "glm").lower()
+
+
+def get_api_key(provider: str) -> str:
     """获取 API Key"""
-    api_key = os.getenv("GLM_API_KEY")
+    env_vars = {
+        "glm": "GLM_API_KEY",
+        "openrouter": "OPENROUTER_API_KEY",
+        "openai": "OPENAI_API_KEY"
+    }
+    
+    env_var = env_vars.get(provider, "GLM_API_KEY")
+    api_key = os.getenv(env_var)
+    
     if not api_key:
-        print("错误: 未设置 GLM_API_KEY 环境变量")
-        print("请在 .env 文件中设置或导出环境变量:")
-        print("  GLM_API_KEY=your_api_key_here")
+        print(f"错误: 未设置 {env_var} 环境变量")
+        print(f"请在 .env 文件中设置:")
+        print(f"  {env_var}=your_api_key_here")
         sys.exit(1)
+    
     return api_key
 
 
-def get_model() -> str:
-    """获取模型名称"""
-    return os.getenv("GLM_MODEL", "glm-4-flash")
+def get_model_config(provider: str) -> tuple[str, str]:
+    """获取模型配置 (model, base_url)"""
+    configs = {
+        "glm": ("glm-4-flash", None),
+        "openrouter": (os.getenv("OPENROUTER_MODEL", "anthropic/claude-3-haiku"), None),
+        "openai": (os.getenv("OPENAI_MODEL", "gpt-4"), None)
+    }
+    
+    return configs.get(provider, ("glm-4-flash", None))
 
 
 def main():
     """主函数"""
     load_env()
     
-    api_key = get_api_key()
-    model = get_model()
+    provider = get_provider()
+    api_key = get_api_key(provider)
+    model, base_url = get_model_config(provider)
     
     cli = CLI()
     cli.print_welcome()
+    print(f"[Provider: {provider}, Model: {model}]\n")
     
-    agent = Agent(api_key=api_key, model=model)
+    agent = Agent(
+        provider=provider,
+        api_key=api_key,
+        model=model,
+        base_url=base_url
+    )
     
     try:
         while True:

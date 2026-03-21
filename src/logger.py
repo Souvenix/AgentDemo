@@ -36,6 +36,9 @@ Skills: {json.dumps(skills)}
     def log_user(self, content: str):
         """记录用户输入"""
         self._write(f"\n[USER]\n{content}")
+    def log_skill(self, content: str):
+        """记录skill"""
+        self._write(f"\n[SKILL] {content}\n")
     
     def log_llm_response(self, response: str):
         """记录 LLM 原始响应"""
@@ -48,6 +51,9 @@ Skills: {json.dumps(skills)}
     def log_final_answer(self, response: str):
         """记录最终回复"""
         self._write(f"\n[FINAL]\n{response}")
+    def log_debug(self, content: str):
+        """记录skill"""
+        self._write(f"\n[DEBUG] {content}\n")
     
     def _write(self, content: str):
         """写入日志文件"""

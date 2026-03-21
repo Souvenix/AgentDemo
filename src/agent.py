@@ -2,7 +2,7 @@
 import json
 from typing import Any, Optional
 import re
-from .client import GLMClient, build_messages
+from .client import create_client, build_messages
 from .logger import SessionLogger
 from .prompt import build_system_prompt
 from .skills import load_skill_content
@@ -14,12 +14,15 @@ class Agent:
     
     def __init__(
         self,
-        api_key: str,
-        model: str = "glm-4-flash",
+        provider: str = "glm",
+        api_key: str = None,
+        model: str = None,
+        base_url: str = None,
         skills_dir: str = "./skills",
         logs_dir: str = "./logs"
     ):
-        self.client = GLMClient(api_key, model)
+        self.client = create_client(provider, api_key, model, base_url)
+        self.model = model or "default"
         self.system_prompt = build_system_prompt(skills_dir=skills_dir)
         self.skills_dir = skills_dir
         
@@ -30,9 +33,7 @@ class Agent:
         skills = load_skills(skills_dir)
         
         self.logger = SessionLogger(logs_dir)
-        self.logger.start(model, [t["function"]["name"] for t in tools], [s["name"] for s in skills])
-        if True:
-            self.logger.log_system_prompt(self.system_prompt)
+        self.logger.start(f"{provider}/{self.model}", [t["function"]["name"] for t in tools], [s["name"] for s in skills])
         self.history: list[tuple[str, str]] = []
     
     def run(self, user_input: str, cli=None) -> str:
@@ -49,6 +50,7 @@ class Agent:
         self.logger.log_llm_response(content)
         
         if not content:
+            self.logger.log_debug("self.client.chat, " + raw_response)
             return "抱歉，我无法生成有效响应。"
         
         parsed = self._parse_response(content)
@@ -64,13 +66,15 @@ class Agent:
         while True:
             tools = parsed.get("tools", [])
             skills = parsed.get("skills", [])
-            
+            skill_content = ""
             for skill in skills:
                 skill_name = skill.get("name")
                 if skill_name:
                     content = load_skill_content(self.skills_dir, skill_name)
                     if content:
-                        self.system_prompt += f"\n\n<!-- Skill: {skill_name} -->\n{content}"
+                        skill_content += f"\n\n<!-- Skill: {skill_name} -->\n{content}"
+                        self.logger.log_skill(f"{skill_name} : {skill_content[:50]}...")
+
             
             if not tools:
                 break
@@ -89,14 +93,16 @@ class Agent:
                     result = f"Error: {str(e)}"
             
             self.logger.log_agent_result(f"工具 {tool_name} 执行结果: {result}")
-            
+
             if cli:
                 cli.print_action(tool_name, tool_params, result)
             
+            tool_skill = f"工具执行结果:\n{result}\n\n。" + f"Skill内容:\n{skill_content}\n\n。" if skill_content != "" else ""
+
             messages.append({"role": "assistant", "content": content})
             messages.append({
                 "role": "user",
-                "content": f"工具执行结果:\n{result}\n\n请根据结果继续或完成你的任务。"
+                "content": f"{tool_skill}。请根据结果继续或完成你的任务。"
             })
             
             content, raw_response = self.client.chat(messages, stream=True)
