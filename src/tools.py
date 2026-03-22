@@ -215,15 +215,124 @@ def grep(pattern: str, path: str = ".", include: Optional[str] = None) -> str:
 
 @tool(name="bash", description="执行命令")
 def bash(command: str, workdir: Optional[str] = None, timeout: int = 120000) -> str:
-    """执行命令"""
+    """执行命令（Windows 系统自动转换 Linux 命令）"""
+    import platform
+    
+    cmd = command.strip()
+    
+    # Windows 系统转换 Linux 命令
+    if platform.system() == "Windows":
+        # 简单命令转换
+        conversions = {
+            "ls": "dir",
+            "pwd": "cd",
+            "clear": "cls",
+            "whoami": "whoami",
+        }
+        
+        # 复杂命令转换
+        if cmd.startswith("ls "):
+            cmd = "dir " + cmd[3:]
+        elif cmd.startswith("ls -la"):
+            cmd = "dir /a"
+        elif cmd.startswith("ls -l"):
+            cmd = "dir"
+        elif cmd == "ls":
+            cmd = "dir"
+        elif cmd.startswith("cat "):
+            cmd = "type " + cmd[4:]
+        elif cmd == "cat":
+            cmd = "type"
+        elif cmd.startswith("rm "):
+            cmd = "del " + cmd[3:]
+        elif cmd.startswith("rm -rf "):
+            cmd = "rmdir /s /q " + cmd[7:]
+        elif cmd == "rm -rf":
+            cmd = "rmdir /s /q"
+        elif cmd.startswith("mkdir "):
+            cmd = "mkdir " + cmd[6:]
+        elif cmd.startswith("touch "):
+            cmd = 'echo. > ' + cmd[6:]
+        elif cmd.startswith("cp "):
+            parts = cmd[3:].split(" ", 1)
+            if len(parts) == 2:
+                cmd = f"copy {parts[0]} {parts[1]}"
+        elif cmd.startswith("mv "):
+            parts = cmd[3:].split(" ", 1)
+            if len(parts) == 2:
+                cmd = f"move {parts[0]} {parts[1]}"
+        elif cmd.startswith("echo "):
+            cmd = "echo " + cmd[5:]
+        elif " | grep " in cmd:
+            cmd = cmd.replace(" | grep ", " | findstr ")
+        elif " | wc " in cmd:
+            cmd = cmd.replace(" | wc", "")
+        elif " > " in cmd:
+            cmd = cmd.replace(" > ", " > ")
+        elif " >> " in cmd:
+            cmd = cmd.replace(" >> ", " >> ")
+        elif cmd.startswith("which "):
+            cmd = "where " + cmd[6:]
+        elif cmd.startswith("find "):
+            cmd = cmd.replace("find ", "dir /s /b ")
+        elif cmd.startswith("head "):
+            parts = cmd.split()
+            if len(parts) == 2:
+                cmd = f"more +0 {parts[1]} | more +0"
+            elif len(parts) == 3:
+                cmd = f"powershell Get-Content {parts[2]} | Select -First {parts[1]}"
+        elif cmd.startswith("tail "):
+            parts = cmd.split()
+            if len(parts) == 2:
+                cmd = f"powershell Get-Content {parts[1]} -Tail 10"
+        elif cmd.startswith("wc -l"):
+            cmd = cmd.replace("wc -l", "(Get-Content").replace("$", ")").strip()
+        elif cmd.startswith("chmod "):
+            cmd = "echo chmod not available on Windows"
+        elif cmd.startswith("chown "):
+            cmd = "echo chown not available on Windows"
+        elif cmd.startswith("ln -s "):
+            cmd = "echo Use mklink instead of ln -s on Windows"
+        elif cmd.startswith("uname"):
+            cmd = "ver"
+        elif cmd.startswith("df -h"):
+            cmd = "wmic logicaldisk get size,freespace,caption"
+        elif cmd.startswith("free -m"):
+            cmd = "systeminfo | findstr /B /C:\"Total Physical Memory\""
+        elif cmd.startswith("ps aux"):
+            cmd = "tasklist"
+        elif cmd.startswith("kill "):
+            parts = cmd.split()
+            if len(parts) == 2:
+                cmd = f"taskkill /PID {parts[1]}"
+        elif cmd.startswith("zip "):
+            cmd = cmd.replace("zip ", "powershell Compress-Archive ")
+        elif cmd.startswith("unzip "):
+            cmd = cmd.replace("unzip ", "powershell Expand-Archive ")
+        elif cmd.startswith("curl "):
+            cmd = cmd.replace("curl ", "curl.exe ")
+        elif cmd.startswith("wget "):
+            cmd = cmd.replace("wget ", "curl.exe -O ")
+        elif cmd.startswith("sed "):
+            cmd = cmd.replace("sed ", "powershell -Command ")
+        elif cmd.startswith("awk "):
+            cmd = cmd.replace("awk ", "powershell -Command ")
+        elif cmd.startswith("sort "):
+            cmd = cmd.replace("sort ", "sort ")
+        elif cmd.startswith("uniq "):
+            cmd = cmd.replace("uniq ", "")
+        elif cmd.startswith("cut -d"):
+            cmd = "for /f " + cmd.replace("cut -d", "")
+    
     try:
         result = subprocess.run(
-            command,
+            cmd,
             shell=True,
             cwd=workdir,
             capture_output=True,
-            text=True,
-            timeout=timeout
+            timeout=timeout,
+            encoding='utf-8',
+            errors='replace'
         )
         
         output = []

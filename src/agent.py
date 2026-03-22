@@ -66,43 +66,47 @@ class Agent:
         while True:
             tools = parsed.get("tools", [])
             skills = parsed.get("skills", [])
-            skill_content = ""
+            if tools == [] and skills == []:
+                break
+
+            tool_result = ""
+            for tool in tools:
+                tool_name = tool.get("name")
+                tool_params = tool.get("params", {})
+                
+                tool_instance = get_tool(tool_name)
+                if not tool_instance:
+                    result = f"Error: 工具不存在: {tool_name}"
+                else:
+                    try:
+                        result = tool_instance.execute(**tool_params)
+                        tool_result += f"工具 {tool_name} 执行结果: {result}\n"
+                        
+                        if cli:
+                            cli.print_action(tool_name, tool_params, result)
+                    except Exception as e:
+                        result = f"Error: {str(e)}"
+            self.logger.log_agent_result(tool_result)
+
+            skill_result = ""
             for skill in skills:
                 skill_name = skill.get("name")
                 if skill_name:
-                    content = load_skill_content(self.skills_dir, skill_name)
-                    if content:
-                        skill_content += f"\n\n<!-- Skill: {skill_name} -->\n{content}"
-                        self.logger.log_skill(f"{skill_name} : {skill_content[:50]}...")
+                    skill_content = load_skill_content(self.skills_dir, skill_name)
+                    if skill_content:
+                        skill_result += f"\n\n<!-- Skill: {skill_name} -->\n{skill_content}"
+                        self.logger.log_skill(f"{skill_name} : {skill_result[:50]}...")
 
-            
-            if not tools:
-                break
-            
-            tool = tools[0]
-            tool_name = tool.get("name")
-            tool_params = tool.get("params", {})
-            
-            tool_instance = get_tool(tool_name)
-            if not tool_instance:
-                result = f"Error: 工具不存在: {tool_name}"
-            else:
-                try:
-                    result = tool_instance.execute(**tool_params)
-                except Exception as e:
-                    result = f"Error: {str(e)}"
-            
-            self.logger.log_agent_result(f"工具 {tool_name} 执行结果: {result}")
-
-            if cli:
-                cli.print_action(tool_name, tool_params, result)
-            
-            tool_skill = f"工具执行结果:\n{result}\n\n。" + f"Skill内容:\n{skill_content}\n\n。" if skill_content != "" else ""
+            tool_skill = ""
+            if tool_result != "":
+                tool_skill += f"工具执行结果:\n{tool_result}\n\n"
+            if skill_result != "":
+                tool_skill += f"Skill内容:\n{skill_result}\n\n"
 
             messages.append({"role": "assistant", "content": content})
             messages.append({
                 "role": "user",
-                "content": f"{tool_skill}。请根据结果继续或完成你的任务。"
+                "content": f"{tool_skill} 请根据结果继续或完成你的任务。"
             })
             
             content, raw_response = self.client.chat(messages, stream=True)
@@ -111,7 +115,12 @@ class Agent:
             parsed = self._parse_response(content)
             
             if cli and parsed.get("think"):
-                cli.print_think(parsed["think"])
+                if parsed.get("think"):
+                    cli.print_think(parsed["think"])
+                if parsed.get("action"):
+                    cli.print_action(parsed["action"], {}, None)
+                if parsed.get("response"):
+                    cli.print_response(parsed["response"])
         
         final_answer = parsed.get("response", "")
         

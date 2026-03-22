@@ -24,7 +24,7 @@ class CLI:
         """打印行动信息"""
         self.console.print(f"\n[bold blue]行动:[/bold blue] 执行 [green]{tool_name}[/green]")
         for key, value in params.items():
-            self.console.print(f"    {key}: {value}")
+            self.console.print(f"    {key}: {value[:50]}")
         if result:
             self.console.print(f"  执行结果→ {result[:50]}...")
     def print_response(self, text: str):

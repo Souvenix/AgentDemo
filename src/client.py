@@ -14,6 +14,37 @@ class BaseModelClient(ABC):
         """调用模型 API"""
         pass
     
+    def stream_request(self, url: str, headers: dict, payload: dict) -> tuple[str, str]:
+        """流式请求"""
+        full_content = []
+        raw_lines = []
+        
+        response = self.client.post(url, json=payload, headers=headers)
+        response.raise_for_status()
+        
+        for line in response.iter_lines():
+            if line:
+                line_str = line.decode('utf-8') if isinstance(line, bytes) else line
+                raw_lines.append(line_str)
+                line_str = line_str.strip()
+                if line_str.startswith("data: "):
+                    line_str = line_str[6:]
+                    
+                    if line_str == "[DONE]":
+                        break
+                    
+                    try:
+                        data = json.loads(line_str)
+                        delta = data.get("choices", [{}])[0].get("delta", {})
+                        content = delta.get("content", "")
+                        if content:
+                            full_content.append(content)
+                    except json.JSONDecodeError:
+                        continue
+        
+        raw_response = "\n".join(raw_lines)
+        return "".join(full_content), raw_response
+
     def close(self):
         """关闭客户端"""
         pass
@@ -53,43 +84,43 @@ class GLMClient(BaseModelClient):
         
         try:
             if stream:
-                return self._stream_request(url, headers, payload)
+                return self.stream_request(url, headers, payload)
             else:
                 return self._sync_request(url, headers, payload)
         except Exception as e:
             return "", f"Error: {str(e)}"
     
-    def _stream_request(self, url: str, headers: dict, payload: dict) -> tuple[str, str]:
-        """流式请求"""
-        full_content = []
-        raw_lines = []
+    # def _stream_request(self, url: str, headers: dict, payload: dict) -> tuple[str, str]:
+    #     """流式请求"""
+    #     full_content = []
+    #     raw_lines = []
         
-        response = self.client.post(url, json=payload, headers=headers)
-        response.raise_for_status()
+    #     response = self.client.post(url, json=payload, headers=headers)
+    #     response.raise_for_status()
         
-        for line in response.iter_lines():
-            if line:
-                line_str = line.decode('utf-8') if isinstance(line, bytes) else line
-                raw_lines.append(line_str)
-                line_str = line_str.strip()
+    #     for line in response.iter_lines():
+    #         if line:
+    #             line_str = line.decode('utf-8') if isinstance(line, bytes) else line
+    #             raw_lines.append(line_str)
+    #             line_str = line_str.strip()
                 
-                if line_str.startswith("data: "):
-                    line_str = line_str[6:]
+    #             if line_str.startswith("data: "):
+    #                 line_str = line_str[6:]
                     
-                    if line_str == "[DONE]":
-                        break
+    #                 if line_str == "[DONE]":
+    #                     break
                     
-                    try:
-                        data = json.loads(line_str)
-                        delta = data.get("choices", [{}])[0].get("delta", {})
-                        content = delta.get("content", "")
-                        if content:
-                            full_content.append(content)
-                    except json.JSONDecodeError:
-                        continue
+    #                 try:
+    #                     data = json.loads(line_str)
+    #                     delta = data.get("choices", [{}])[0].get("delta", {})
+    #                     content = delta.get("content", "")
+    #                     if content:
+    #                         full_content.append(content)
+    #                 except json.JSONDecodeError:
+    #                     continue
         
-        raw_response = "\n".join(raw_lines)
-        return "".join(full_content), raw_response
+    #     raw_response = "\n".join(raw_lines)
+    #     return "".join(full_content), raw_response
     
     def _sync_request(self, url: str, headers: dict, payload: dict) -> tuple[str, str]:
         """同步请求"""
@@ -141,43 +172,43 @@ class OpenRouterClient(BaseModelClient):
         
         try:
             if stream:
-                return self._stream_request(url, headers, payload)
+                return self.stream_request(url, headers, payload)
             else:
                 return self._sync_request(url, headers, payload)
         except Exception as e:
             return "", f"Error: {str(e)}"
     
-    def _stream_request(self, url: str, headers: dict, payload: dict) -> tuple[str, str]:
-        """流式请求"""
-        full_content = []
-        raw_lines = []
+    # def _stream_request(self, url: str, headers: dict, payload: dict) -> tuple[str, str]:
+    #     """流式请求"""
+    #     full_content = []
+    #     raw_lines = []
         
-        response = self.client.post(url, json=payload, headers=headers)
-        response.raise_for_status()
+    #     response = self.client.post(url, json=payload, headers=headers)
+    #     response.raise_for_status()
         
-        for line in response.iter_lines():
-            if line:
-                line_str = line.decode('utf-8') if isinstance(line, bytes) else line
-                raw_lines.append(line_str)
-                line_str = line_str.strip()
+    #     for line in response.iter_lines():
+    #         if line:
+    #             line_str = line.decode('utf-8') if isinstance(line, bytes) else line
+    #             raw_lines.append(line_str)
+    #             line_str = line_str.strip()
                 
-                if line_str.startswith("data: "):
-                    line_str = line_str[6:]
+    #             if line_str.startswith("data: "):
+    #                 line_str = line_str[6:]
                     
-                    if line_str == "[DONE]":
-                        break
+    #                 if line_str == "[DONE]":
+    #                     break
                     
-                    try:
-                        data = json.loads(line_str)
-                        delta = data.get("choices", [{}])[0].get("delta", {})
-                        content = delta.get("content", "")
-                        if content:
-                            full_content.append(content)
-                    except json.JSONDecodeError:
-                        continue
+    #                 try:
+    #                     data = json.loads(line_str)
+    #                     delta = data.get("choices", [{}])[0].get("delta", {})
+    #                     content = delta.get("content", "")
+    #                     if content:
+    #                         full_content.append(content)
+    #                 except json.JSONDecodeError:
+    #                     continue
         
-        raw_response = "\n".join(raw_lines)
-        return "".join(full_content), raw_response
+    #     raw_response = "\n".join(raw_lines)
+    #     return "".join(full_content), raw_response
     
     def _sync_request(self, url: str, headers: dict, payload: dict) -> tuple[str, str]:
         """同步请求"""
