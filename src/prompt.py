@@ -90,7 +90,7 @@ ${skills}
   "action": "string",
   "tools": [{"name": "string", "params": {}}],
   "skills": [{"name": "string"}],
-  "final_answer": "string",
+  "final_answer": true,
   "response": "string"
 }
 """

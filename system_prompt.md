@@ -69,7 +69,7 @@ ${skills}
       "name": "string",          // Skill名称
     }
   ],
-  "final_answer": "string",       // 当是任务完成后的最后回复时为True(可选)
+  "final_answer": true,          // 当任务完成时为 true（可选）
   "response": "string"           // 给用户的自然语言回复（确认信息、询问问题、结果汇报）
 }
 ```
@@ -92,7 +92,7 @@ ${skills}
 {
   "think": "已确认桌面路径为 ~/Desktop，按文件创建时间提取年份。计划：1) 列出所有PDF文件 2) 获取各文件创建年份 3) 按年份创建目录 4) 移动文件到对应目录。开始执行第一步。",
   "action": "扫描桌面目录，列出所有PDF文件",
-  "tools": [{"name": "list_files", "params": {"path": "~/Desktop", "filter": "*.pdf"}}],
+  "tools": [{"name": "glob", "params": {"path": "~/Desktop", "pattern": "*.pdf"}}],
   "response": "正在扫描桌面PDF文件..."
 }
 ```

@@ -171,18 +171,93 @@ class Agent:
     
     def _parse_response(self, content: str) -> dict:
         """解析 LLM 响应"""
+        parsed_json = self._try_parse_json_object(content)
+        if isinstance(parsed_json, dict):
+            return self._normalize_response(parsed_json, content)
+
+        return self._normalize_response({}, content)
+
+    def _try_parse_json_object(self, content: str) -> Optional[dict]:
+        """尝试从任意文本中提取 JSON 对象"""
+        text = content.strip()
+
+        # 1) 优先解析 fenced code block 中的 JSON
+        fenced_blocks = re.findall(r"```(?:json)?\s*([\s\S]*?)\s*```", text, flags=re.IGNORECASE)
+        for block in fenced_blocks:
+            obj = self._safe_json_loads(block.strip())
+            if isinstance(obj, dict):
+                return obj
+
+        # 2) 解析首个平衡花括号片段
+        extracted = self._extract_json(text)
+        if extracted:
+            obj = self._safe_json_loads(extracted)
+            if isinstance(obj, dict):
+                return obj
+
+        # 3) 扫描任意位置，尝试 raw_decode
+        decoder = json.JSONDecoder()
+        for i, ch in enumerate(text):
+            if ch != "{":
+                continue
+            try:
+                obj, _ = decoder.raw_decode(text[i:])
+            except json.JSONDecodeError:
+                continue
+            if isinstance(obj, dict):
+                return obj
+
+        return None
+
+    def _safe_json_loads(self, text: str) -> Optional[Any]:
+        """安全解析 JSON，失败返回 None"""
         try:
-            json_match = re.search(r'\{[\s\S]*\}', content)
-            if json_match:
-                return json.loads(json_match.group())
+            return json.loads(text)
         except json.JSONDecodeError:
-            pass
-        
+            return None
+
+    def _normalize_response(self, data: dict, raw_content: str) -> dict:
+        """统一响应结构，兜底缺失字段"""
+        think = str(data.get("think", "")).strip()
+        action = str(data.get("action", "")).strip()
+        response = str(data.get("response", "")).strip()
+        tools = data.get("tools", [])
+        skills = data.get("skills", [])
+        final_answer = self._as_bool(data.get("final_answer", False))
+
+        if not think:
+            think = self._extract_tag(raw_content, "think") or raw_content[:200]
+        if not action:
+            action = "解析响应"
+        if not response:
+            response = raw_content
+        if not isinstance(tools, list):
+            tools = []
+        if not isinstance(skills, list):
+            skills = []
+
         return {
-            "think": self._extract_tag(content, "think") or content[:200],
-            "action": "解析响应",
-            "response": content
+            "think": think,
+            "action": action,
+            "tools": tools,
+            "skills": skills,
+            "final_answer": final_answer,
+            "response": response
         }
+
+    def _as_bool(self, value: Any) -> bool:
+        """将 LLM 的多种布尔表达归一化为 bool"""
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)):
+            return value != 0
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in {"true", "1", "yes", "y"}:
+                return True
+            if normalized in {"false", "0", "no", "n", ""}:
+                return False
+        return bool(value)
     
     def _extract_tag(self, content: str, tag: str) -> Optional[str]:
         """提取 JSON 标签内容"""
