@@ -2,6 +2,12 @@
 
 通用 AI Agent，能够操作用户本地设备来完成各种任务。
 
+## 图示
+交互过程：![交互示例.png](./asserts/agent.png)
+
+日志记录：![日志示例.png](./asserts/log.png)
+
+
 ## 功能特性
 
 - **多模型支持**: 支持 GLM、OpenRouter、OpenAI
