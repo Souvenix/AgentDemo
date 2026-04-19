@@ -1,7 +1,12 @@
 logs/
 skills/
-开发规范,.md
 
+
+
+*.pyc
+*.pyo
+*.pyd
+开发规范,.md
 .idea
 .venv
 .env
