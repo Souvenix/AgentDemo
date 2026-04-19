@@ -4,6 +4,7 @@ import sys
 
 import dotenv
 
+from .agent import Agent
 from .cli import CLI
 
 
@@ -48,34 +49,6 @@ def get_model_config(provider: str) -> tuple[str, str]:
     return configs.get(provider, ("glm-4-flash", None))
 
 
-def get_runtime() -> str:
-    """获取运行时实现：legacy 或 langchain"""
-    runtime = os.getenv("AGENT_RUNTIME", "legacy").lower().strip()
-    if runtime not in ("legacy", "langchain"):
-        return "legacy"
-    return runtime
-
-
-def create_agent(runtime: str, provider: str, api_key: str, model: str, base_url: str):
-    """根据 runtime 创建 Agent 实例"""
-    if runtime == "langchain":
-        from .langchain_agent import LangChainAgent
-        return LangChainAgent(
-            provider=provider,
-            api_key=api_key,
-            model=model,
-            base_url=base_url
-        )
-
-    from .agent import Agent
-    return Agent(
-        provider=provider,
-        api_key=api_key,
-        model=model,
-        base_url=base_url
-    )
-
-
 def main():
     """主函数"""
     load_env()
@@ -83,23 +56,17 @@ def main():
     provider = get_provider()
     api_key = get_api_key(provider)
     model, base_url = get_model_config(provider)
-    runtime = get_runtime()
     
     cli = CLI()
     cli.print_welcome()
-    print(f"[Runtime: {runtime}, Provider: {provider}, Model: {model}]\n")
+    print(f"[Provider: {provider}, Model: {model}]\n")
     
-    try:
-        agent = create_agent(
-            runtime=runtime,
-            provider=provider,
-            api_key=api_key,
-            model=model,
-            base_url=base_url
-        )
-    except Exception as e:
-        cli.print_error(f"初始化 Agent 失败: {str(e)}")
-        sys.exit(1)
+    agent = Agent(
+        provider=provider,
+        api_key=api_key,
+        model=model,
+        base_url=base_url
+    )
     
     try:
         while True:
